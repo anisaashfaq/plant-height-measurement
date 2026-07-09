@@ -1,0 +1,71 @@
+import cv2
+import numpy as np
+
+def calculate_plant_height(image_path, reference_width_cm=None, reference_pixel_width=None):
+    """
+    Calculates the height of a plant in an image.
+
+    Args:
+        image_path (str): Path to the input image.
+        reference_width_cm (float): Real-world width of a reference object (e.g., brick or stone) in cm.
+        reference_pixel_width (int): Measured width of the reference object in pixels.
+
+    Returns:
+        float: Height of the plant in real-world units if reference provided, else in pixels.
+    """
+    # Step 1: Load the image
+    image = cv2.imread(image_path)
+    if image is None:
+        raise FileNotFoundError("The specified image path is invalid.")
+    
+    # Step 2: Convert to grayscale and preprocess
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    
+    # Use thresholding to segment the plant
+    _, thresholded = cv2.threshold(blurred, 150, 255, cv2.THRESH_BINARY_INV)
+    
+    # Step 3: Detect contours
+    contours, _ = cv2.findContours(thresholded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        raise ValueError("No plant detected in the image.")
+    
+    # Step 4: Find the largest contour (assumed to be the plant)
+    largest_contour = max(contours, key=cv2.contourArea)
+    x, y, w, h = cv2.boundingRect(largest_contour)  # Bounding box (x, y, width, height)
+    
+    # Step 5: Calculate real-world height if reference is provided
+    if reference_width_cm and reference_pixel_width:
+        scale_factor = reference_width_cm / reference_pixel_width
+        real_height = h * scale_factor
+    else:
+        real_height = h  # Height in pixels
+    
+    # Step 6: Visualize the result
+    output_image = image.copy()
+    cv2.rectangle(output_image, (x, y), (x + w, y + h), (0, 255, 0), 2)
+    text = f"Height: {real_height:.2f} cm" if reference_width_cm else f"Height: {real_height:.2f} pixels"
+    cv2.putText(output_image, text, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+    
+    # Show and save the output
+    cv2.imshow("Plant Height Measurement", output_image)
+    cv2.imwrite("plant_height_output.jpg", output_image)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+    3
+    return real_height
+
+# Example Usage
+if __name__ == "__main__":
+    # Path to the uploaded image
+    image_path = r"D:\DataStructuresAndAlgorithms\picturefromgardencrop.jpeg"
+    
+    # Set a reference object width (e.g., the width of a brick or tile in cm)
+    reference_width_cm = 1.60 # Replace with actual width of reference object in the image 1.60
+    reference_pixel_width = 50 # Manually measure the reference object's pixel width using a tool  50
+    
+    try:
+        height = calculate_plant_height(image_path, reference_width_cm, reference_pixel_width)
+        print(f"The height of the plant is approximately {height:.2f} cm.")
+    except Exception as e:
+        print(f"Error: {e}")
